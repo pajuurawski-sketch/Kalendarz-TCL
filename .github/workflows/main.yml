@@ -1,0 +1,51 @@
+
+name: Build Kalendarz TCL APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobierz repozytorium
+        uses: actions/checkout@v4
+
+      - name: Rozpakuj projekt ZIP
+        shell: bash
+        run: |
+          if [ -f app/build.gradle.kts ]; then
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          else
+            ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+            if [ -z "$ZIP_FILE" ]; then
+              echo "Nie znaleziono pliku ZIP"
+              exit 1
+            fi
+            mkdir -p project
+            unzip -q "$ZIP_FILE" -d project
+            echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
+          fi
+
+      - name: Skonfiguruj JDK i Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Skonfiguruj Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Zainstaluj Android SDK
+        run: yes | sdkmanager --licenses && sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Zbuduj APK
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+
+      - name: Udostępnij APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kalendarz-TCL-array-WB-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
